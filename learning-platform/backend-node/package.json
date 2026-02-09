@@ -1,0 +1,20 @@
+{
+    "name": "backend-node",
+    "version": "1.0.0",
+    "description": "High-speed Node.js API routes for AI Learning Platform",
+    "main": "index.js",
+    "scripts": {
+        "start": "node index.js",
+        "dev": "nodemon index.js"
+    },
+    "dependencies": {
+        "cors": "^2.8.6",
+        "dotenv": "^16.6.1",
+        "express": "^4.21.2",
+        "pg": "^8.13.1",
+        "redis": "^4.7.0"
+    },
+    "devDependencies": {
+        "nodemon": "^3.1.9"
+    }
+}
