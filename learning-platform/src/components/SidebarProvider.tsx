@@ -1,41 +1,41 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 
 interface SidebarContextType {
-    isCollapsed: boolean;
-    toggleSidebar: () => void;
+  isCollapsed: boolean;
+  toggleSidebar: () => void;
 }
 
 const SidebarContext = createContext<SidebarContextType | undefined>(undefined);
 
+function readInitialSidebarState() {
+  if (typeof window === "undefined") {
+    return false;
+  }
+  return localStorage.getItem("lp.sidebar.collapsed") === "true";
+}
+
 export function SidebarProvider({ children }: { children: React.ReactNode }) {
-    const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState<boolean>(readInitialSidebarState);
 
-    // Optional: Persist state to local storage
-    useEffect(() => {
-        const savedState = localStorage.getItem("sidebarCollapsed");
-        if (savedState) {
-            // setIsCollapsed(JSON.parse(savedState)); // causing hydration issues if not careful, keeping simple for now
-        }
-    }, []);
+  useEffect(() => {
+    localStorage.setItem("lp.sidebar.collapsed", String(isCollapsed));
+  }, [isCollapsed]);
 
-    const toggleSidebar = () => {
-        setIsCollapsed((prev) => !prev);
-        // localStorage.setItem("sidebarCollapsed", JSON.stringify(!isCollapsed));
-    };
+  const toggleSidebar = () => setIsCollapsed((previous) => !previous);
 
-    return (
-        <SidebarContext.Provider value={{ isCollapsed, toggleSidebar }}>
-            {children}
-        </SidebarContext.Provider>
-    );
+  return (
+    <SidebarContext.Provider value={{ isCollapsed, toggleSidebar }}>
+      {children}
+    </SidebarContext.Provider>
+  );
 }
 
 export function useSidebar() {
-    const context = useContext(SidebarContext);
-    if (context === undefined) {
-        throw new Error("useSidebar must be used within a SidebarProvider");
-    }
-    return context;
+  const context = useContext(SidebarContext);
+  if (!context) {
+    throw new Error("useSidebar must be used within a SidebarProvider");
+  }
+  return context;
 }

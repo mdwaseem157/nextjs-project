@@ -1,130 +1,320 @@
-import Link from "next/link";
+"use client";
+
+import { ReactNode, useMemo, useState } from "react";
+import {
+  GeneratedQuizQuestion,
+  QuizSubmitResponse,
+  createQuizSession,
+  generateQuiz,
+  saveQuizAnswer,
+  submitQuizAttempt,
+} from "@/lib/platformApi";
+import { useSelectedUser } from "@/components/SelectedUserProvider";
+
+const difficultyOptions = ["easy", "medium", "hard"] as const;
+
+function renderFormattedFeedback(feedback: string) {
+  const lines = feedback.split(/\r?\n/);
+  const nodes: ReactNode[] = [];
+  let bulletItems: string[] = [];
+  let numberedItems: string[] = [];
+  let sequence = 0;
+
+  const cleanInlineMarkdown = (value: string) => value.replace(/\*\*(.*?)\*\*/g, "$1").trim();
+  const flushLists = () => {
+    if (bulletItems.length > 0) {
+      nodes.push(
+        <ul key={`ul-${sequence++}`} className="list-inside list-disc pl-1 space-y-1">
+          {bulletItems.map((item, index) => (
+            <li key={`ul-item-${index}`} className="break-words [overflow-wrap:anywhere]">
+              {cleanInlineMarkdown(item)}
+            </li>
+          ))}
+        </ul>
+      );
+      bulletItems = [];
+    }
+
+    if (numberedItems.length > 0) {
+      nodes.push(
+        <ol key={`ol-${sequence++}`} className="list-inside list-decimal pl-1 space-y-1">
+          {numberedItems.map((item, index) => (
+            <li key={`ol-item-${index}`} className="break-words [overflow-wrap:anywhere]">
+              {cleanInlineMarkdown(item)}
+            </li>
+          ))}
+        </ol>
+      );
+      numberedItems = [];
+    }
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      flushLists();
+      continue;
+    }
+
+    const bulletMatch = line.match(/^\*\s+(.*)$/);
+    if (bulletMatch) {
+      bulletItems.push(bulletMatch[1]);
+      continue;
+    }
+
+    const numberedMatch = line.match(/^\d+\.\s+(.*)$/);
+    if (numberedMatch) {
+      numberedItems.push(numberedMatch[1]);
+      continue;
+    }
+
+    flushLists();
+
+    if (/^\*\*.*\*\*$/.test(line)) {
+      nodes.push(
+        <h4 key={`h4-${sequence++}`} className="text-sm font-bold text-slate-800 mt-1">
+          {cleanInlineMarkdown(line)}
+        </h4>
+      );
+      continue;
+    }
+
+      nodes.push(
+        <p key={`p-${sequence++}`} className="text-sm leading-relaxed text-slate-700 break-words [overflow-wrap:anywhere]">
+          {cleanInlineMarkdown(line)}
+        </p>
+      );
+  }
+
+  flushLists();
+
+  return <div className="space-y-2">{nodes}</div>;
+}
 
 export default function Quiz() {
-    return (
-        <div className="bg-background-light dark:bg-background-dark text-slate-900 dark:text-slate-100 min-h-screen flex flex-col font-sans">
-            {/* Top App Bar */}
-            <header className="sticky top-0 z-10 bg-background-light/80 dark:bg-background-dark/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
-                <div className="flex items-center justify-between px-4 py-3">
-                    <Link href="/learning-path" className="p-2 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-full transition-colors">
-                        <span className="material-symbols-outlined block">arrow_back_ios_new</span>
-                    </Link>
-                    <h1 className="text-base font-semibold">Interactive AI Quiz</h1>
-                    <Link href="/dashboard" className="p-2 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-full transition-colors">
-                        <span className="material-symbols-outlined block">close</span>
-                    </Link>
-                </div>
-                {/* Progress Section */}
-                <div className="px-6 pb-4 flex flex-col gap-2">
-                    <div className="flex justify-between items-end">
-                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Upskilling Progress</span>
-                        <span className="text-xs font-bold text-primary">4 / 10</span>
-                    </div>
-                    <div className="h-2 w-full bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-                        <div className="h-full bg-primary transition-[width] duration-500 ease-in-out rounded-full" style={{ width: "40%" }}></div>
-                    </div>
-                </div>
-            </header>
+  const [topic, setTopic] = useState("AI compliance");
+  const [difficulty, setDifficulty] = useState<(typeof difficultyOptions)[number]>("medium");
+  const { selectedUserId, selectedUser } = useSelectedUser();
+  const [questions, setQuestions] = useState<GeneratedQuizQuestion[]>([]);
+  const [attemptId, setAttemptId] = useState<number | null>(null);
+  const [sessionKey, setSessionKey] = useState<string | null>(null);
+  const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [result, setResult] = useState<QuizSubmitResponse | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [loadingGenerate, setLoadingGenerate] = useState(false);
+  const [loadingSubmit, setLoadingSubmit] = useState(false);
 
-            <main className="flex-1 overflow-y-auto px-6 py-6 space-y-8">
-                {/* Question Area */}
-                <section className="space-y-4">
-                    <div className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20">
-                        Machine Learning Fundamentals
-                    </div>
-                    <h2 className="text-2xl font-bold leading-tight tracking-tight text-slate-900 dark:text-white">
-                        Which AI architectural pattern is best suited for real-time employee support bots that require long-range context handling?
-                    </h2>
-                </section>
+  const current = questions[activeIndex];
+  const answeredCount = useMemo(() => Object.keys(answers).length, [answers]);
+  const canSubmit = questions.length > 0 && answeredCount === questions.length;
 
-                {/* Multiple Choice Options */}
-                <section className="space-y-3">
-                    <label className="group relative flex items-center p-4 rounded-xl border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 hover:border-primary/50 cursor-pointer transition-all">
-                        <input className="sr-only peer" name="quiz-option" type="radio" />
-                        <div className="flex flex-1 items-center gap-4">
-                            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-slate-300 dark:border-slate-700 peer-checked:border-primary peer-checked:bg-primary transition-colors">
-                                <div className="h-2 w-2 rounded-full bg-white opacity-0 peer-checked:opacity-100 transition-opacity"></div>
-                            </div>
-                            <span className="text-base font-medium">Transformer Models</span>
-                        </div>
-                    </label>
-                    <label className="group relative flex items-center p-4 rounded-xl border-2 border-primary/100 bg-primary/5 dark:bg-primary/10 cursor-pointer transition-all">
-                        <input defaultChecked className="sr-only peer" name="quiz-option" type="radio" />
-                        <div className="flex flex-1 items-center gap-4">
-                            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-primary transition-colors">
-                                <div className="h-2 w-2 rounded-full bg-white opacity-100 transition-opacity"></div>
-                            </div>
-                            <span className="text-base font-semibold">Long Short-Term Memory (LSTM)</span>
-                        </div>
-                        {/* Correct/Selected Indicator */}
-                        <span className="material-symbols-outlined text-primary">check_circle</span>
-                    </label>
-                    <label className="group relative flex items-center p-4 rounded-xl border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 hover:border-primary/50 cursor-pointer transition-all">
-                        <input className="sr-only peer" name="quiz-option" type="radio" />
-                        <div className="flex flex-1 items-center gap-4">
-                            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-slate-300 dark:border-slate-700 peer-checked:border-primary peer-checked:bg-primary transition-colors">
-                                <div className="h-2 w-2 rounded-full bg-white opacity-0 peer-checked:opacity-100 transition-opacity"></div>
-                            </div>
-                            <span className="text-base font-medium">Recursive Neural Networks</span>
-                        </div>
-                    </label>
-                    <label className="group relative flex items-center p-4 rounded-xl border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 hover:border-primary/50 cursor-pointer transition-all">
-                        <input className="sr-only peer" name="quiz-option" type="radio" />
-                        <div className="flex flex-1 items-center gap-4">
-                            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-slate-300 dark:border-slate-700 peer-checked:border-primary peer-checked:bg-primary transition-colors">
-                                <div className="h-2 w-2 rounded-full bg-white opacity-0 peer-checked:opacity-100 transition-opacity"></div>
-                            </div>
-                            <span className="text-base font-medium">Generative Adversarial Networks</span>
-                        </div>
-                    </label>
-                </section>
+  async function handleGenerate() {
+    setLoadingGenerate(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setResult(null);
+    setAnswers({});
+    setActiveIndex(0);
 
-                {/* AI Hint Button */}
-                <div className="flex justify-center">
-                    <button className="flex items-center gap-2 px-4 py-2 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors text-sm font-semibold">
-                        <span className="material-symbols-outlined text-[20px]">lightbulb</span>
-                        AI Hint
-                    </button>
-                </div>
+    try {
+      const quizResponse = await generateQuiz(topic, difficulty, 5, selectedUserId);
+      setAttemptId(quizResponse.attempt_id);
+      setQuestions(quizResponse.questions);
 
-                {/* AI Explanation Section (Visible after answer) */}
-                <section className="mt-8 p-5 rounded-2xl bg-primary/5 dark:bg-primary/10 border border-primary/20 space-y-4">
-                    <div className="flex items-center gap-2 text-primary">
-                        <span className="material-symbols-outlined">psychology</span>
-                        <h3 className="font-bold text-sm uppercase tracking-wider">AI Explanation</h3>
-                    </div>
-                    <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
-                        While <span className="font-semibold text-slate-900 dark:text-white">Transformers</span> are powerful for many tasks, <span className="font-semibold text-slate-900 dark:text-white">LSTMs</span> are traditionally cited for their ability to handle sequences by maintaining a &quot;cell state.&quot; However, in modern support bots, Transformers have largely taken over due to their parallel processing capabilities. LSTMs specifically use gates to decide what information to keep or discard over time.
-                    </p>
-                    <div className="pt-2 border-t border-primary/10 space-y-3">
-                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">RELEVANT LEARNING MATERIALS</p>
-                        <div className="space-y-2">
-                            <Link href="#" className="flex items-center justify-between p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-primary transition-colors">
-                                <div className="flex items-center gap-3">
-                                    <span className="material-symbols-outlined text-primary">article</span>
-                                    <span className="text-sm font-medium">Understanding RNNs and LSTMs</span>
-                                </div>
-                                <span className="material-symbols-outlined text-slate-400 text-sm">open_in_new</span>
-                            </Link>
-                            <Link href="#" className="flex items-center justify-between p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-primary transition-colors">
-                                <div className="flex items-center gap-3">
-                                    <span className="material-symbols-outlined text-primary">play_circle</span>
-                                    <span className="text-sm font-medium">Video: Sequence Models for NLP</span>
-                                </div>
-                                <span className="material-symbols-outlined text-slate-400 text-sm">open_in_new</span>
-                            </Link>
-                        </div>
-                    </div>
-                </section>
-            </main>
+      try {
+        const sessionResponse = await createQuizSession(selectedUserId, `topic-${topic.toLowerCase().replace(/\s+/g, "-")}`);
+        setSessionKey(sessionResponse.sessionKey);
+      } catch {
+        setSessionKey(null);
+      }
 
-            {/* Bottom Action Button */}
-            <footer className="p-6 bg-background-light dark:bg-background-dark border-t border-slate-200 dark:border-slate-800 sticky bottom-0">
-                <button className="w-full bg-primary hover:bg-primary/90 text-white font-bold py-4 rounded-xl flex items-center justify-center gap-2 transition-transform active:scale-[0.98]">
-                    Next Question
-                    <span className="material-symbols-outlined">arrow_forward</span>
-                </button>
-            </footer>
+      setStatusMessage("Quiz generated. Answers are saved in real time.");
+    } catch {
+      setErrorMessage("Failed to generate quiz. Check backend health and try again.");
+    } finally {
+      setLoadingGenerate(false);
+    }
+  }
+
+  async function handleSelectOption(optionIndex: number) {
+    if (attemptId == null) {
+      setErrorMessage("Generate a quiz first.");
+      return;
+    }
+
+    setErrorMessage(null);
+
+    try {
+      await saveQuizAnswer(attemptId, activeIndex, optionIndex);
+      setAnswers((prev) => ({ ...prev, [activeIndex]: optionIndex }));
+      setStatusMessage(`Answer saved for Question ${activeIndex + 1}.`);
+    } catch {
+      setErrorMessage("Could not save answer in real time. Please retry.");
+    }
+  }
+
+  async function handleSubmit() {
+    if (attemptId == null || !canSubmit) {
+      return;
+    }
+
+    setLoadingSubmit(true);
+    setErrorMessage(null);
+
+    try {
+      const response = await submitQuizAttempt(attemptId);
+      setResult(response);
+      setStatusMessage("Result generated and stored successfully.");
+    } catch {
+      setErrorMessage("Failed to submit quiz result.");
+    } finally {
+      setLoadingSubmit(false);
+    }
+  }
+
+  return (
+    <div className="w-full space-y-5 page-enter pb-24 md:pb-0">
+      <section className="panel-strong rounded-3xl p-6 md:p-8">
+        <p className="pill">Interactive Quiz</p>
+        <h1 className="mt-3 text-3xl md:text-4xl font-extrabold tracking-tight">Real-time Gemini Quiz</h1>
+        <p className="subtle mt-2 max-w-2xl">
+          Generate questions with Gemini, save each answer instantly, and compute final results from database-backed attempts.
+        </p>
+
+        <div className="mt-5 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto_auto] gap-3">
+          <input
+            value={topic}
+            onChange={(event) => setTopic(event.target.value)}
+            className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm"
+            placeholder="Enter a topic, e.g., SOC2 controls"
+          />
+
+          <select
+            value={difficulty}
+            onChange={(event) => setDifficulty(event.target.value as (typeof difficultyOptions)[number])}
+            className="rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm"
+          >
+            {difficultyOptions.map((level) => (
+              <option key={level} value={level}>{level}</option>
+            ))}
+          </select>
+
+          <button onClick={handleGenerate} disabled={loadingGenerate} className="button-primary min-w-[170px] disabled:opacity-70">
+            {loadingGenerate ? "Generating..." : "Generate Quiz"}
+          </button>
         </div>
-    );
+
+        {(sessionKey || attemptId) && (
+          <p className="text-xs mt-3 subtle">
+            User: {selectedUser?.name ?? selectedUserId} | Session: {sessionKey ?? "-"} | Attempt ID: {attemptId ?? "-"}
+          </p>
+        )}
+
+        {statusMessage && <p className="mt-3 text-sm text-emerald-700">{statusMessage}</p>}
+        {errorMessage && <p className="mt-3 text-sm text-rose-700">{errorMessage}</p>}
+      </section>
+
+      {questions.length > 0 && !result && (
+        <section className="panel rounded-2xl p-6 md:p-7">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <h2 className="text-xl font-bold">Question {activeIndex + 1} of {questions.length}</h2>
+            <p className="text-sm subtle">Answered: {answeredCount}/{questions.length}</p>
+          </div>
+
+          <div className="mt-4 rounded-xl border border-slate-200 bg-white p-5">
+            <p className="text-lg leading-relaxed">{current.question}</p>
+          </div>
+
+          <div className="mt-4 space-y-3">
+            {current.options.map((option, index) => {
+              const selected = answers[activeIndex] === index;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => handleSelectOption(index)}
+                  className={`w-full rounded-xl border p-4 text-left transition ${
+                    selected
+                      ? "bg-teal-50 border-teal-300"
+                      : "bg-white border-slate-200 hover:bg-slate-50"
+                  }`}
+                >
+                  <span className="font-semibold">{String.fromCharCode(65 + index)}.</span> {option}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-5 flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => setActiveIndex((prev) => Math.max(prev - 1, 0))}
+              disabled={activeIndex === 0}
+              className="button-secondary disabled:opacity-60"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveIndex((prev) => Math.min(prev + 1, questions.length - 1))}
+              disabled={activeIndex === questions.length - 1}
+              className="button-secondary disabled:opacity-60"
+            >
+              Next
+            </button>
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={!canSubmit || loadingSubmit}
+              className="button-primary disabled:opacity-60"
+            >
+              {loadingSubmit ? "Submitting..." : "Submit Quiz"}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {result && (
+        <section className="panel rounded-2xl p-6 md:p-7 space-y-4">
+          <h2 className="text-2xl font-extrabold tracking-tight">Quiz Result</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="panel-strong rounded-xl p-4">
+              <p className="text-xs uppercase font-semibold text-slate-500">Score</p>
+              <p className="text-3xl font-extrabold mt-2">{result.score}%</p>
+            </div>
+            <div className="panel-strong rounded-xl p-4">
+              <p className="text-xs uppercase font-semibold text-slate-500">Correct</p>
+              <p className="text-3xl font-extrabold mt-2">{result.correct}/{result.total}</p>
+            </div>
+            <div className="panel-strong rounded-xl p-4">
+              <p className="text-xs uppercase font-semibold text-slate-500">Topic</p>
+              <p className="text-lg font-bold mt-2">{result.topic}</p>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-4 overflow-hidden space-y-2">
+            <p className="text-sm font-semibold text-slate-600">AI Feedback</p>
+            {renderFormattedFeedback(result.feedback)}
+          </div>
+
+          <div className="space-y-4">
+            {result.results.map((item) => (
+              <div key={item.question_index} className="rounded-xl border p-4 bg-white space-y-2">
+                <p className="font-semibold text-slate-900 leading-snug">Q{item.question_index + 1}. {item.question}</p>
+                <p className={`text-sm ${item.is_correct ? "text-emerald-700" : "text-rose-700"}`}>
+                  Your answer: {item.selected_option !== null ? String.fromCharCode(65 + item.selected_option) : "Not answered"} |
+                  Correct: {String.fromCharCode(65 + item.correct_option)}
+                </p>
+                {item.explanation && (
+                  <p className="text-sm subtle">{item.explanation}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
 }
