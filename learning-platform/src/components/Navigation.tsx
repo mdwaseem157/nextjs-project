@@ -6,142 +6,151 @@ import { clsx } from "clsx";
 import { useSidebar } from "@/components/SidebarProvider";
 
 const navItems = [
-    { name: "Dashboard", href: "/", icon: "grid_view", iconActive: "grid_view" },
-    { name: "Learning Path", href: "/learning-path", icon: "map", iconActive: "map" },
-    { name: "Discovery", href: "/discovery", icon: "explore", iconActive: "explore" },
-    { name: "Quiz", href: "/quiz", icon: "school", iconActive: "school" },
-    { name: "Profile", href: "/profile", icon: "person", iconActive: "person" },
+  { name: "Dashboard", href: "/", short: "DB", hint: "Overview" },
+  { name: "Learning Path", href: "/learning-path", short: "LP", hint: "Progress" },
+  { name: "Discovery", href: "/discovery", short: "DS", hint: "Catalog" },
+  { name: "Quiz", href: "/quiz", short: "QZ", hint: "Practice" },
+  { name: "Profile", href: "/profile", short: "PF", hint: "Account" },
 ];
 
 export function Navigation() {
-    const pathname = usePathname();
-    const { isCollapsed, toggleSidebar } = useSidebar();
+  const pathname = usePathname();
+  const { isCollapsed, toggleSidebar } = useSidebar();
 
-    return (
-        <>
-            {/* Mobile Bottom Navigation - Floating Dock style */}
-            <nav className="fixed bottom-6 left-6 right-6 z-50 md:hidden">
-                <div className="glass-panel rounded-2xl px-6 py-4 flex items-center justify-between shadow-2xl shadow-primary/10">
-                    {navItems.map((item) => {
-                        const isActive = pathname === item.href;
-                        return (
-                            <Link
-                                key={item.href}
-                                href={item.href}
-                                className={clsx(
-                                    "flex flex-col items-center gap-1 transition-all duration-300",
-                                    isActive
-                                        ? "text-neon-cyan scale-110"
-                                        : "text-slate-400 hover:text-white"
-                                )}
-                            >
-                                <span
-                                    className={clsx(
-                                        "material-symbols-outlined text-2xl",
-                                        isActive && "font-variation-FILL drop-shadow-[0_0_8px_rgba(0,243,255,0.5)]"
-                                    )}
-                                >
-                                    {isActive ? item.iconActive : item.icon}
-                                </span>
-                            </Link>
-                        );
-                    })}
+  return (
+    <>
+      <aside
+        className={clsx(
+          "panel hidden md:flex h-[calc(100vh-2rem)] flex-col overflow-y-auto overflow-x-visible rounded-[1.6rem] border border-slate-200/80 transition-all duration-300",
+          isCollapsed ? "w-[82px]" : "w-[252px]"
+        )}
+      >
+        <div className={clsx("px-4 pt-8 pb-3", isCollapsed ? "px-2.5" : "px-4.5")}>
+          <div className={clsx("flex items-start", isCollapsed ? "justify-center" : "justify-between")}>
+            {!isCollapsed && (
+              <div className="space-y-1.5 pl-1">
+                <p className="text-xs font-semibold uppercase tracking-[0.08em] leading-[1.35] text-slate-500">Learning Workspace</p>
+                <div className="flex items-center gap-3">
+                  <span className="inline-flex size-7 items-center justify-center rounded-lg bg-gradient-to-br from-teal-500 to-teal-700 text-xs font-bold text-white shadow-lg shadow-teal-800/20">
+                    FA
+                  </span>
+                  <h2 className="text-[1.25rem] font-extrabold leading-tight tracking-tight text-slate-900">Flow Academy</h2>
                 </div>
-            </nav>
+              </div>
+            )}
 
-            {/* Desktop Sidebar Navigation - Floating Glass Panel */}
-            <aside
-                className={clsx(
-                    "hidden md:flex h-full glass-panel flex-col justify-between z-50 rounded-3xl border border-white/5 transition-all duration-300 ease-in-out shrink-0",
-                    isCollapsed ? "w-20" : "w-64"
-                )}
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white/90 text-slate-700 transition hover:-translate-y-0.5 hover:shadow-md"
+              aria-label="Toggle sidebar"
             >
-                {/* Header with Toggle - Positioned lower to avoid curve cutoff */}
-                <div className={clsx("pt-8 px-6 pb-6 flex items-center gap-3", isCollapsed ? "justify-center px-0" : "justify-between")}>
-                    {!isCollapsed && (
-                        <div className="flex items-center gap-3 animate-fade-in">
-                            <div className="size-10 rounded-xl bg-gradient-to-br from-primary to-purple-600 flex items-center justify-center shadow-lg shadow-primary/25 transition-transform duration-300 hover:scale-110">
-                                <span className="material-symbols-outlined text-white text-xl">school</span>
-                            </div>
-                            <span className="font-display font-bold text-xl text-white tracking-wide">Learn<span className="text-neon-cyan">AI</span></span>
-                        </div>
-                    )}
+              <span className="text-lg font-semibold leading-none">{isCollapsed ? ">" : "<"}</span>
+            </button>
+          </div>
+        </div>
 
-                    <button
-                        onClick={toggleSidebar}
-                        className="text-slate-400 hover:text-white transition-all duration-300 p-2 hover:bg-white/5 rounded-lg hover:scale-110"
-                    >
-                        <span className="material-symbols-outlined">
-                            {isCollapsed ? "menu_open" : "chevron_left"}
-                        </span>
-                    </button>
-                </div>
+        <div className="px-3.5 pb-2">
+          <div className="h-px w-full bg-gradient-to-r from-transparent via-slate-300 to-transparent" />
+        </div>
 
-                {/* Divider */}
-                <div className="mx-4 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent"></div>
+        <nav className="flex-1 min-h-0 space-y-1 overflow-y-auto px-2.5 py-2">
+          {navItems.map((item) => {
+            const isActive = pathname === item.href;
 
-                {/* Navigation Items - Centered vertically with generous spacing */}
-                <nav className="flex-1 px-5 py-8 space-y-4 overflow-y-auto no-scrollbar flex flex-col justify-center">
-                    {navItems.map((item, index) => {
-                        const isActive = pathname === item.href;
-                        return (
-                            <Link
-                                key={item.href}
-                                href={item.href}
-                                className={clsx(
-                                    "flex items-center gap-4 px-4 py-4 rounded-2xl transition-all duration-300 group relative overflow-hidden",
-                                    isCollapsed ? "justify-center" : "",
-                                    isActive
-                                        ? "bg-primary/20 text-white border border-primary/30 shadow-[0_0_20px_rgba(19,91,236,0.15)] scale-105"
-                                        : "text-slate-400 hover:bg-white/5 hover:text-white border border-transparent hover:scale-105 hover:border-white/10"
-                                )}
-                                style={{ animationDelay: `${index * 50}ms` }}
-                                title={isCollapsed ? item.name : undefined}
-                            >
-                                {isActive && (
-                                    <div className="absolute inset-0 bg-gradient-to-r from-primary/10 to-transparent opacity-50 animate-pulse" />
-                                )}
-                                <span
-                                    className={clsx(
-                                        "material-symbols-outlined text-2xl z-10 transition-all duration-300",
-                                        isActive && "font-variation-FILL text-neon-cyan drop-shadow-[0_0_8px_rgba(0,243,255,0.5)]",
-                                        !isActive && "group-hover:scale-125 group-hover:rotate-6"
-                                    )}
-                                >
-                                    {item.icon}
-                                </span>
-                                {!isCollapsed && (
-                                    <span className="font-semibold text-sm z-10 tracking-wide truncate transition-all duration-300 group-hover:translate-x-1">{item.name}</span>
-                                )}
-                            </Link>
-                        );
-                    })}
-                </nav>
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                  className={clsx(
+                  "group relative flex items-center gap-2 overflow-hidden rounded-xl border px-2.5 py-1.5 transition-all duration-300",
+                  isCollapsed ? "justify-center" : "justify-start",
+                  isActive
+                    ? "border-teal-700 bg-teal-700 text-white shadow-lg shadow-teal-900/20"
+                    : "border-transparent bg-white/65 text-slate-700 hover:-translate-y-0.5 hover:border-slate-200 hover:bg-white hover:shadow-sm"
+                )}
+                title={isCollapsed ? item.name : undefined}
+              >
+                <span
+                  className={clsx(
+                    "absolute inset-y-2 left-1 w-1 rounded-full transition-all duration-300",
+                    isActive ? "bg-white" : "bg-transparent group-hover:bg-teal-300"
+                  )}
+                />
 
-                {/* Divider */}
-                <div className="mx-4 h-px bg-gradient-to-r from-transparent via-white/10 to-transparent"></div>
+                <span
+                  className={clsx(
+                    "relative z-10 inline-flex size-7 shrink-0 items-center justify-center rounded-md border text-[10px] font-bold transition-transform duration-300",
+                    isActive
+                      ? "border-white/35 bg-white/10 text-white"
+                      : "border-slate-200 bg-white text-slate-700 group-hover:scale-105"
+                  )}
+                >
+                  {item.short}
+                </span>
 
-                {/* Footer - More bottom spacing */}
-                <div className="px-5 pb-8 pt-6">
-                    <div className={clsx(
-                        "glass-button w-full flex items-center gap-3 px-3 py-3 rounded-2xl cursor-pointer group hover:border-primary/30 transition-all duration-300 hover:scale-105",
-                        isCollapsed ? "justify-center" : ""
-                    )}>
-                        <div className="size-10 rounded-full bg-gradient-to-br from-slate-700 to-slate-900 p-0.5 shadow-inner transition-transform duration-300 group-hover:scale-110">
-                            <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuCq_mjbahTGvIxoHcKRm-xfrM8woTz3a15X7ybKjfq3RKyXvYee0FBJwun05cal5EGpHKWrPsuwP_NLdQJNMY6-OocqDlVSe0qKrHPEae0hVoisml3KW6IpyAHukN6YYi341cEwkmo0mZ_8ho0BD3PvoeS_6F6C8qscjS6Qly09xYKWRWNH9ylQGyVnWx81UId2bX4FIRcyvWysTJ38ggsaaAuUv9RBAuMi9tY5pBgS74o8f1OC8lUJIw1LI2HkW3sG85JW_pweWaC8" alt="User" className="w-full h-full rounded-full object-cover" />
-                        </div>
-                        {!isCollapsed && (
-                            <div className="flex-1 min-w-0">
-                                <p className="text-sm font-bold truncate text-white group-hover:text-neon-cyan transition-colors duration-300">Alex Rivera</p>
-                                <p className="text-[10px] text-slate-400 font-medium uppercase tracking-wider">Pro Member</p>
-                            </div>
-                        )}
-                        {!isCollapsed && (
-                            <span className="material-symbols-outlined text-slate-500 group-hover:text-white transition-all duration-300 text-sm group-hover:rotate-90">settings</span>
-                        )}
-                    </div>
-                </div>
-            </aside>
-        </>
-    );
+                {!isCollapsed && (
+                  <span className="relative z-10 min-w-0 flex-1 pl-1">
+                    <span className={clsx("block truncate text-[0.82rem] font-semibold leading-tight", isActive ? "text-white" : "text-slate-800")}>
+                      {item.name}
+                    </span>
+                    <span className={clsx("block text-[9px] leading-tight", isActive ? "text-teal-100" : "text-slate-500")}>{item.hint}</span>
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="p-3 pt-2 pb-4 shrink-0">
+          <div className={clsx("panel-strong rounded-xl border border-slate-200/80 p-2.5", isCollapsed ? "text-center" : "") }>
+            {!isCollapsed ? (
+              <>
+                <p className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">AI Boost</p>
+                <p className="mt-1.5 text-[0.82rem] leading-[1.35] text-slate-700">Quiz generation and context retrieval are ready from your backend services.</p>
+                <button className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[0.82rem] font-semibold leading-[1.2] text-slate-800 transition hover:bg-slate-50">
+                  View System Status
+                </button>
+              </>
+            ) : (
+              <span className="inline-flex size-8 items-center justify-center rounded-lg bg-teal-100 text-xs font-bold text-teal-700">
+                AI
+              </span>
+            )}
+          </div>
+        </div>
+      </aside>
+
+      <nav className="panel fixed bottom-3 left-3 right-3 z-50 rounded-2xl border border-slate-200/80 px-2 py-2 md:hidden">
+        <ul className="grid grid-cols-5 gap-1">
+          {navItems.map((item) => {
+            const isActive = pathname === item.href;
+            return (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  className={clsx(
+                    "flex flex-col items-center justify-center rounded-xl px-1 py-2 transition-all duration-300",
+                    isActive
+                      ? "-translate-y-1 bg-teal-700 text-white shadow-md shadow-teal-900/25"
+                      : "text-slate-600 hover:bg-white"
+                  )}
+                >
+                  <span className={clsx(
+                    "inline-flex size-6 items-center justify-center rounded-md text-[10px] font-bold",
+                    isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
+                  )}>
+                    {item.short}
+                  </span>
+                  <span className={clsx("mt-1 text-[10px] font-semibold leading-none", isActive ? "text-white" : "text-slate-700")}>
+                    {item.name.split(" ")[0]}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </>
+  );
 }

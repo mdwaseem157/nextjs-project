@@ -1,18 +1,9 @@
 "use client";
 
-import { useSidebar } from "@/components/SidebarProvider";
-import { clsx } from "clsx";
-
 export function LayoutWrapper({ children }: { children: React.ReactNode }) {
-    const { isCollapsed } = useSidebar();
-
-    return (
-        <div
-            className={clsx(
-                "h-full transition-all duration-300 ease-in-out flex-1 w-full overflow-y-auto rounded-3xl no-scrollbar",
-            )}
-        >
-            {children}
-        </div>
-    );
+  return (
+    <main className="panel rounded-[1.5rem] w-full min-w-0 h-full overflow-y-auto overflow-x-hidden px-4 py-5 md:px-8 md:py-8">
+      {children}
+    </main>
+  );
 }
